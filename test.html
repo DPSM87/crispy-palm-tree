@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Result</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --border: #2a2a2a;
+      --text: #e8e8e8;
+      --muted: #666;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      overflow: hidden;
+    }
+
+    /* ── Noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    .card {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2.5rem 2.5rem 2rem;
+      animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Top bar ── */
+    .bar {
+      height: 3px;
+      width: 100%;
+      position: absolute;
+      top: 0; left: 0;
+      transition: background 0.4s;
+    }
+    .bar.success { background: #22c55e; box-shadow: 0 0 16px #22c55e88; }
+    .bar.error   { background: #ef4444; box-shadow: 0 0 16px #ef444488; }
+    .bar.cancel  { background: #f59e0b; box-shadow: 0 0 16px #f59e0b88; }
+    .bar.unknown { background: var(--muted); }
+
+    /* ── Status badge ── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.7rem; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      padding: 0.3rem 0.7rem;
+      border: 1px solid currentColor;
+      margin-bottom: 1.5rem;
+    }
+    .badge.success { color: #22c55e; }
+    .badge.error   { color: #ef4444; }
+    .badge.cancel  { color: #f59e0b; }
+    .badge.unknown { color: var(--muted); }
+
+    .badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── Icon ── */
+    .icon {
+      font-size: 2.8rem;
+      line-height: 1;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    /* ── Main text ── */
+    h1 {
+      font-family: var(--mono);
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+    p.desc {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 1.8rem;
+    }
+
+    /* ── Meta block ── */
+    .meta {
+      border-top: 1px solid var(--border);
+      padding-top: 1.2rem;
+      display: flex; flex-direction: column; gap: 0.5rem;
+    }
+    .meta-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-family: var(--mono); font-size: 0.72rem;
+    }
+    .meta-row .label { color: var(--muted); }
+    .meta-row .value { color: var(--text); }
+
+    /* ── All params dump ── */
+    .params-block {
+      margin-top: 1rem;
+      background: #0d0d0d;
+      border: 1px solid var(--border);
+      padding: 0.8rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.7;
+    }
+    .params-block .key { color: #888; }
+    .params-block .val { color: #bbb; }
+  </style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="bar" id="bar"></div>
+  <div class="badge" id="badge"><span class="dot"></span><span id="badgeText"></span></div>
+  <span class="icon" id="icon"></span>
+  <h1 id="heading"></h1>
+  <p class="desc" id="desc"></p>
+  <div class="meta" id="meta"></div>
+</div>
+
+<script>
+  const params  = new URLSearchParams(window.location.search);
+  const result  = (params.get('result') || 'unknown').toLowerCase();
+
+  const states = {
+    success: {
+      icon: '✓',
+      heading: 'Vorgang erfolgreich',
+      desc: 'Die API hat den Vorgang erfolgreich abgeschlossen.',
+      cls: 'success',
+    },
+    error: {
+      icon: '✕',
+      heading: 'Fehler aufgetreten',
+      desc: 'Die API hat einen Fehler zurückgemeldet. Bitte Logs prüfen.',
+      cls: 'error',
+    },
+    cancel: {
+      icon: '⊘',
+      heading: 'Abgebrochen',
+      desc: 'Der Vorgang wurde abgebrochen oder vom Nutzer unterbrochen.',
+      cls: 'cancel',
+    },
+    unknown: {
+      icon: '?',
+      heading: 'Unbekanntes Ergebnis',
+      desc: 'Kein gültiger result-Parameter übergeben.',
+      cls: 'unknown',
+    },
+  };
+
+  const s = states[result] || states.unknown;
+
+  document.getElementById('bar').className       = `bar ${s.cls}`;
+  document.getElementById('badge').className     = `badge ${s.cls}`;
+  document.getElementById('badgeText').textContent = result;
+  document.getElementById('icon').textContent    = s.icon;
+  document.getElementById('heading').textContent = s.heading;
+  document.getElementById('desc').textContent    = s.desc;
+
+  // ── Meta rows ──
+  const meta = document.getElementById('meta');
+  const now  = new Date();
+
+  function row(label, value) {
+    return `<div class="meta-row"><span class="label">${label}</span><span class="value">${value}</span></div>`;
+  }
+
+  let html = row('timestamp', now.toISOString());
+  html += row('url', window.location.pathname + window.location.search);
+
+  // ── Dump all query params ──
+  const allParams = [...params.entries()];
+  if (allParams.length > 0) {
+    let dump = '';
+    allParams.forEach(([k, v]) => {
+      dump += `<span class="key">${k}</span> = <span class="val">${v}</span>\n`;
+    });
+    html += `<div class="params-block" style="margin-top:1rem">${dump.trim()}</div>`;
+  }
+
+  meta.innerHTML = html;
+</script>
+</body>
+</html>
