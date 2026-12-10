@@ -123,8 +123,9 @@
   $('desc').textContent = s.d;
 
   // Betrag und Zeit schön formatieren
-  const amountRaw = p.epAmount ?? p.amount, currency = p.epCurrency || p.currency || 'EUR';
-  if (amountRaw && !isNaN(parseFloat(amountRaw))) {
+  // epAmount ist in Cent (4639 = 46,39 €); amount (alt/Demo) in ganzen Einheiten
+  const amountRaw = p.epAmount != null ? parseFloat(p.epAmount) / 100 : p.amount, currency = p.epCurrency || p.currency || 'EUR';
+  if (amountRaw != null && amountRaw !== "" && !isNaN(parseFloat(amountRaw))) {
     $('amount').hidden = false;
     $('amount').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(parseFloat(amountRaw));
   }
