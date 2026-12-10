@@ -123,9 +123,10 @@
   $('desc').textContent = s.d;
 
   // Betrag und Zeit schön formatieren
-  if (p.amount && !isNaN(parseFloat(p.amount))) {
+  const amountRaw = p.epAmount ?? p.amount, currency = p.epCurrency || p.currency || 'EUR';
+  if (amountRaw && !isNaN(parseFloat(amountRaw))) {
     $('amount').hidden = false;
-    $('amount').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency: p.currency || 'EUR' }).format(parseFloat(p.amount));
+    $('amount').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(parseFloat(amountRaw));
   }
   const when = p.created ? new Date(p.created) : null;
   if (when && !isNaN(when)) {
@@ -133,10 +134,16 @@
   }
 
   // Beschriftungen; unbekannte Parameter behalten ihren Namen
-  const labels = { tx_id: 'Transaktions-ID', reference: 'Verwendungszweck', method: 'Zahlart',
-    merchant: 'Empfänger', session: 'Session', created: 'Zeitpunkt', result: 'Status' };
-  const hidden = new Set(['result', 'amount', 'currency', 'created']); // schon im Kopf
-  const mono = k => /id|session|token|hash/i.test(k);
+  const labels = {
+    epTxId: 'Transaktions-ID', epZvgId: 'Zahlungsverkehr-ID', epVweId: 'Verwendungs-ID',
+    epKdnNr: 'Kundennummer', epKassz: 'Kassenzeichen', epZv: 'Zahlungsverfahren',
+    epZvp: 'Zahlungsverfahrens-Partner', epErrCode: 'Fehlercode', epErrDetail: 'Fehlerdetail',
+    epWithReservierung: 'Mit Reservierung', epOperationSeqNr: 'Operations-Nr.',
+    tx_id: 'Transaktions-ID', reference: 'Verwendungszweck', method: 'Zahlart',
+    merchant: 'Empfänger', session: 'Session', created: 'Zeitpunkt', result: 'Status',
+  };
+  const hidden = new Set(['result', 'amount', 'currency', 'epAmount', 'epCurrency', 'created']); // schon im Kopf
+  const mono = k => /id$|session|token|hash|nr$|kassz/i.test(k);
   const wide = (k, v) => mono(k) || v.length > 28;
 
   const grid = $('grid');
